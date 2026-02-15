@@ -1,0 +1,194 @@
+USE Itstep;
+
+DROP TABLE IF EXISTS DoctorExams;
+DROP TABLE IF EXISTS Interns;
+DROP TABLE IF EXISTS Professors;
+DROP TABLE IF EXISTS Wards;
+DROP TABLE IF EXISTS Examinations;
+DROP TABLE IF EXISTS Diseases;
+DROP TABLE IF EXISTS Doctors;
+DROP TABLE IF EXISTS Departments;
+
+
+CREATE TABLE Departments(
+    Id INT IDENTITY PRIMARY KEY,
+    Building INT,
+    Financing MONEY,
+    Name NVARCHAR(50)
+);
+
+CREATE TABLE Diseases(
+    Id INT IDENTITY PRIMARY KEY,
+    Name NVARCHAR(50)
+);
+
+CREATE TABLE Doctors(
+    Id INT IDENTITY PRIMARY KEY,
+    FirstName NVARCHAR(50),
+    LastName NVARCHAR(50),
+    Salary MONEY
+);
+
+CREATE TABLE Examinations(
+    Id INT IDENTITY PRIMARY KEY,
+    Name NVARCHAR(50)
+);
+
+CREATE TABLE Wards(
+    Id INT IDENTITY PRIMARY KEY,
+    Name NVARCHAR(20),
+    Places INT,
+    DepartmentId INT FOREIGN KEY REFERENCES Departments(Id)
+);
+
+CREATE TABLE Interns(
+    Id INT IDENTITY PRIMARY KEY,
+    DoctorId INT FOREIGN KEY REFERENCES Doctors(Id)
+);
+
+CREATE TABLE Professors(
+    Id INT IDENTITY PRIMARY KEY,
+    DoctorId INT FOREIGN KEY REFERENCES Doctors(Id)
+);
+
+CREATE TABLE DoctorExams(
+    Id INT IDENTITY PRIMARY KEY,
+    ExamDate DATE,
+    DiseaseId INT FOREIGN KEY REFERENCES Diseases(Id),
+    DoctorId INT FOREIGN KEY REFERENCES Doctors(Id),
+    ExaminationId INT FOREIGN KEY REFERENCES Examinations(Id),
+    WardId INT FOREIGN KEY REFERENCES Wards(Id)
+);
+
+
+
+INSERT INTO Departments (Building, Financing, Name) VALUES
+(5, 30000, 'Dermatology'),
+(3, 15000, 'Cardiology'),
+(2, 25000, 'Stomatology'),
+(4, 22000, 'Pediatric');
+
+INSERT INTO Wards (Name, Places, DepartmentId) VALUES
+('Ward 1', 20, 1),
+('Ward 2', 6, 1),
+('Ward 3', 4, 2),
+('Ward 4', 8, 3),
+('Ward 5', 10, 4);
+
+INSERT INTO Doctors (FirstName, LastName, Salary) VALUES
+('Ivan', 'Martinenko', 38400),
+('Andriy', 'Kovaltschyk', 45500),
+('Maksym', 'Ivanenko', 28900);
+
+INSERT INTO Interns (DoctorId) VALUES (1);
+INSERT INTO Professors (DoctorId) VALUES (2);
+
+
+
+INSERT INTO Diseases (Name) VALUES
+('Flu'),
+('Covid'),
+('Cancer');
+
+INSERT INTO Examinations (Name) VALUES
+('MRI'),
+('Ultrasound'),
+('Operation');
+
+INSERT INTO DoctorExams (ExamDate, DiseaseId, DoctorId, ExaminationId, WardId) VALUES
+(GETDATE(), 1, 1, 1, 1),
+(GETDATE(), 2, 2, 2, 4),
+(GETDATE(), 1, 2, 3, 5);
+
+
+
+ 
+SELECT W.Name, W.Places
+FROM Wards W
+JOIN Departments D ON W.DepartmentId = D.Id
+WHERE D.Building = 5 AND W.Places >= 5;
+
+
+SELECT DISTINCT D.Name
+FROM Departments D
+JOIN Wards W ON W.DepartmentId = D.Id
+JOIN DoctorExams DE ON DE.WardId = W.Id
+WHERE DE.ExamDate >= DATEADD(DAY,-7,GETDATE());
+
+
+SELECT Name
+FROM Diseases
+WHERE Id NOT IN (SELECT DiseaseId FROM DoctorExams);
+
+
+SELECT FirstName, LastName
+FROM Doctors
+WHERE Id NOT IN (SELECT DoctorId FROM DoctorExams);
+
+
+SELECT Name
+FROM Departments
+WHERE Id NOT IN (
+    SELECT W.DepartmentId
+    FROM Wards W
+    JOIN DoctorExams DE ON DE.WardId = W.Id
+);
+
+
+SELECT D.LastName
+FROM Doctors D
+JOIN Interns I ON I.DoctorId = D.Id;
+
+
+SELECT D.LastName
+FROM Doctors D
+JOIN Interns I ON I.DoctorId = D.Id
+WHERE D.Salary > (SELECT MIN(Salary) FROM Doctors);
+
+
+SELECT W.Name
+FROM Wards W
+WHERE W.Places > (
+    SELECT MAX(W2.Places)
+    FROM Wards W2
+    JOIN Departments D2 ON D2.Id = W2.DepartmentId
+    WHERE D2.Building = 3
+);
+
+
+SELECT DISTINCT D.LastName
+FROM Doctors D
+JOIN DoctorExams DE ON DE.DoctorId = D.Id
+JOIN Wards W ON W.Id = DE.WardId
+JOIN Departments DP ON DP.Id = W.DepartmentId
+WHERE DP.Name IN ('Stomatology','Pediatric');
+
+
+SELECT DISTINCT DP.Name
+FROM Departments DP
+JOIN Wards W ON W.DepartmentId = DP.Id
+JOIN DoctorExams DE ON DE.WardId = W.Id
+WHERE DE.DoctorId IN (SELECT DoctorId FROM Interns)
+AND DE.DoctorId IN (SELECT DoctorId FROM Professors);
+
+
+SELECT D.FirstName, D.LastName, DP.Name
+FROM Doctors D
+JOIN DoctorExams DE ON DE.DoctorId = D.Id
+JOIN Wards W ON W.Id = DE.WardId
+JOIN Departments DP ON DP.Id = W.DepartmentId
+WHERE DP.Financing > 20000;
+
+
+SELECT DISTINCT DP.Name
+FROM Departments DP
+JOIN Wards W ON W.DepartmentId = DP.Id
+JOIN DoctorExams DE ON DE.WardId = W.Id
+JOIN Doctors D ON D.Id = DE.DoctorId
+WHERE D.Salary = (SELECT MAX(Salary) FROM Doctors);
+
+
+SELECT D.LastName, COUNT(DE.Id) AS ExamCount
+FROM Doctors D
+LEFT JOIN DoctorExams DE ON DE.DoctorId = D.Id
+GROUP BY D.LastName;
